@@ -1,0 +1,22 @@
+# systemd 服务示例（复制到 ~/.config/systemd/user/ 后启用）
+#
+#   cp ai-bugfix/systemd/ai-bugfix-watcher.service.example ~/.config/systemd/user/ai-bugfix-watcher.service
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now ai-bugfix-watcher
+#
+# 日志：journalctl --user -u ai-bugfix-watcher -f
+
+[Unit]
+Description=AI Bugfix Jira Watcher
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/ssdhome/maoweiming/SmartAnalysisSystem
+Environment=PATH=/home/maoweiming/.local/bin:/usr/bin:/bin
+ExecStart=/ssdhome/maoweiming/SmartAnalysisSystem/ai-bugfix/watch-daemon.sh
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,22 @@
+{
+  "key": "ABC-123",
+  "summary": "【示例】应用启动后闪退 / ANR / 功能异常",
+  "description": "从 Jira 复制完整描述，保留复现环境、版本号、设备型号等信息。",
+  "priority": "High",
+  "components": ["模块名"],
+  "labels": ["crash", "android"],
+  "reporter": "reporter@example.com",
+  "attachments": [
+    {
+      "name": "after.logcat.txt",
+      "path": "logs/after.logcat.txt",
+      "description": "崩溃前后的 logcat，已从 Jira 附件重命名放入 logs/"
+    }
+  ],
+  "environment": {
+    "app_version": "1.0.0",
+    "build_number": "100",
+    "device": "Pixel 6",
+    "os_version": "Android 14"
+  }
+}

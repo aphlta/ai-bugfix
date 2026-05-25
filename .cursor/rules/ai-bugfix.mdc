@@ -1,0 +1,26 @@
+---
+description: AI Bugfix PoC 约束 — 分析 Jira 工单、提取签名、定位根因、产出最小补丁
+globs:
+  - ai-bugfix/**/*
+alwaysApply: true
+---
+
+# AI Bugfix Agent 规则
+
+执行 ai-bugfix 相关任务时，**必须**先阅读并遵守仓库根目录下的 `ai-bugfix/AGENT_RULES.md`。
+
+## 核心约束（摘要）
+
+1. **读写范围**：Android 源码树 + 当前 `ai-bugfix/cases/<ISSUE_KEY>/` 目录
+2. **流程顺序**：读工单 → 提取签名 → 定位根因 → 写 report → 最小补丁
+3. **改动上限**：每轮 ≤3 文件、≤200 行 diff；禁止大重构
+4. **必须产出**：
+   - `signatures/current.json`
+   - `report.md`（**纯文本**，用【章节】标题，禁止 Markdown，便于 Jira 阅读）
+   - `patch.diff`（`git diff` 生成）
+5. **日志优先级**：若存在 `key_snippet.txt`，优先分析该片段
+6. **Git**：在新分支 `ai-bugfix/<ISSUE_KEY>-<YYYYMMDD>` 上操作
+
+## 分析阶段禁止改代码
+
+完成 signatures 提取和 report.md 根因分析之前，不得修改业务代码。

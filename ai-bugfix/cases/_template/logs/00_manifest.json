@@ -1,0 +1,18 @@
+{
+  "issue_key": "ABC-123",
+  "collected_at": "2026-05-25T00:00:00Z",
+  "files": [
+    {
+      "name": "after.logcat.txt",
+      "type": "logcat",
+      "description": "崩溃前后 logcat，主分析来源"
+    }
+  ],
+  "optional_files": [
+    "tombstone_01.txt",
+    "anr_01.txt",
+    "dumpsys_activity.txt",
+    "dumpsys_meminfo.txt"
+  ],
+  "key_snippet": "../key_snippet.txt"
+}

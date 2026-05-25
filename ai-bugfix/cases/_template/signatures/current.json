@@ -1,0 +1,29 @@
+{
+  "issue_key": "ABC-123",
+  "extracted_at": "2026-05-25T00:00:00Z",
+  "primary_signature": {
+    "type": "crash",
+    "exception": "java.lang.NullPointerException",
+    "message": "Attempt to invoke virtual method on a null object reference",
+    "top_frame": {
+      "class": "com.example.SomeClass",
+      "method": "someMethod",
+      "file": "SomeClass.java",
+      "line": 42
+    },
+    "stack_frames": [
+      "com.example.SomeClass.someMethod(SomeClass.java:42)",
+      "com.example.OtherClass.onCreate(OtherClass.java:18)"
+    ]
+  },
+  "related_signatures": [],
+  "log_evidence": [
+    {
+      "file": "logs/after.logcat.txt",
+      "line_hint": "搜索 FATAL EXCEPTION 或 ANR in",
+      "snippet_ref": "key_snippet.txt"
+    }
+  ],
+  "confidence": "high",
+  "notes": "签名提取说明：为何认为这是主因"
+}

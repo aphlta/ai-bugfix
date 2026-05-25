@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Bugfix 看板</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <h1>AI Bugfix 分析看板</h1>
+    <p class="sub">实时查看后台分析进度、今日完成与历史结论</p>
+  </header>
+
+  <div class="container">
+    <div class="daemon-bar" id="daemon-bar">加载中…</div>
+    <div class="action-bar">
+      <button type="button" class="btn-trigger" id="btn-poll" title="立即执行 Jira 轮询，无需等待 5 分钟">
+        立即检查 Jira
+      </button>
+      <span class="poll-msg" id="poll-msg"></span>
+    </div>
+
+    <div class="stats" id="stats">
+      <div class="stat analyzing"><div class="num" id="s-analyzing">—</div><div class="label">正在分析</div></div>
+      <div class="stat today"><div class="num" id="s-today">—</div><div class="label">今日完成</div></div>
+      <div class="stat total"><div class="num" id="s-total">—</div><div class="label">累计完成</div></div>
+      <div class="stat failed"><div class="num" id="s-failed">—</div><div class="label">失败</div></div>
+    </div>
+
+    <section id="sec-analyzing">
+      <h2>正在分析 <span class="badge" id="badge-analyzing">0</span></h2>
+      <div class="card-list" id="list-analyzing"></div>
+    </section>
+
+    <section id="sec-today">
+      <h2>今日分析 <span class="badge" id="badge-today">0</span></h2>
+      <div class="card-list" id="list-today"></div>
+    </section>
+
+    <section id="sec-history">
+      <h2>历史分析</h2>
+      <div id="list-history"></div>
+    </section>
+
+    <footer>
+      <span class="refresh-hint">每 15 秒自动刷新</span>
+      · 更新于 <span id="updated-at">—</span>
+    </footer>
+  </div>
+
+  <script>
+    function esc(s) {
+      const d = document.createElement('div');
+      d.textContent = s || '';
+      return d.innerHTML;
+    }
+
+    function renderCard(item, extraClass) {
+      const cls = extraClass || '';
+      const step = item.current_step
+        ? `<span>当前步骤: ${esc(item.current_step)}</span>` : '';
+      const patch = item.has_patch
+        ? '<span>含代码补丁</span>' : '<span>无代码补丁</span>';
+      const jira = item.jira_posted
+        ? '<span>已回写 Jira</span>' : '<span>未回写 Jira</span>';
+      const time = item.status === 'analyzing'
+        ? (item.started_at_local !== '—' ? `开始: ${esc(item.started_at_local)}` : '')
+        : `完成: ${esc(item.analyzed_at_local)}`;
+
+      return `
+        <div class="card ${cls} status-${item.status}">
+          <div class="card-head">
+            <a class="card-key" href="${esc(item.jira_url)}" target="_blank" rel="noopener">${esc(item.key)}</a>
+            <span class="status-tag status-${item.status}">${esc(item.status_label)}</span>
+            <div class="card-title">${esc(item.summary)}</div>
+          </div>
+          <div class="card-conclusion">${esc(item.conclusion)}</div>
+          <div class="card-meta">
+            ${time ? `<span>${time}</span>` : ''}
+            ${step}
+            ${patch}
+            ${jira}
+          </div>
+        </div>`;
+    }
+
+    function renderEmpty(msg) {
+      return `<div class="empty">${esc(msg)}</div>`;
+    }
+
+    async function refresh() {
+      try {
+        const res = await fetch('/api/status');
+        const data = await res.json();
+
+        const d = data.daemon || {};
+        const dot = d.running ? 'on' : 'off';
+        const daemonText = d.running
+          ? `守护进程运行中 · PID ${d.pid}${d.uptime_hint ? ' · 已运行 ' + d.uptime_hint : ''}`
+          : '守护进程未运行';
+        document.getElementById('daemon-bar').innerHTML = `
+          <span><span class="daemon-dot ${dot}"></span>${daemonText}</span>
+          <span>上次轮询: ${esc(d.last_poll_local || '—')}</span>
+          <span>工单总数: ${data.stats.cases_total}</span>`;
+
+        const poll = data.poll || {};
+        const btn = document.getElementById('btn-poll');
+        const pollMsg = document.getElementById('poll-msg');
+        if (poll.running) {
+          btn.disabled = true;
+          btn.textContent = '检查进行中…';
+          pollMsg.textContent = poll.triggered_at_local && poll.triggered_at_local !== '—'
+            ? `已触发于 ${poll.triggered_at_local}` : 'Jira 检查进行中…';
+        } else {
+          btn.disabled = false;
+          btn.textContent = '立即检查 Jira';
+          if (poll.finished_at_local && poll.finished_at_local !== '—') {
+            pollMsg.textContent = `上次手动检查: ${poll.finished_at_local}`;
+          } else {
+            pollMsg.textContent = '';
+          }
+        }
+
+        const st = data.stats;
+        document.getElementById('s-analyzing').textContent = st.analyzing;
+        document.getElementById('s-today').textContent = st.completed_today;
+        document.getElementById('s-total').textContent = st.completed_total;
+        document.getElementById('s-failed').textContent = st.failed_total;
+
+        const analyzing = data.analyzing || [];
+        document.getElementById('badge-analyzing').textContent = analyzing.length;
+        document.getElementById('list-analyzing').innerHTML = analyzing.length
+          ? analyzing.map(i => renderCard(i, 'analyzing')).join('')
+          : renderEmpty('当前没有正在分析的 Bug');
+
+        const today = data.completed_today || [];
+        document.getElementById('badge-today').textContent = today.length;
+        document.getElementById('list-today').innerHTML = today.length
+          ? today.map(i => renderCard(i)).join('')
+          : renderEmpty('今天还没有完成分析的 Bug');
+
+        const history = data.date_groups || [];
+        let histHtml = '';
+        if (!history.length) {
+          histHtml = renderEmpty('暂无历史分析记录');
+        } else {
+          history.forEach(grp => {
+            histHtml += `<div class="date-group-title">${esc(grp.label)}（${grp.issues.length}）</div>`;
+            histHtml += '<div class="card-list">';
+            histHtml += grp.issues.map(i => renderCard(i)).join('');
+            histHtml += '</div>';
+          });
+        }
+        document.getElementById('list-history').innerHTML = histHtml;
+
+        document.getElementById('updated-at').textContent = data.generated_at_local || '—';
+      } catch (e) {
+        document.getElementById('daemon-bar').textContent = '加载失败: ' + e.message;
+      }
+    }
+
+    refresh();
+    setInterval(refresh, 15000);
+
+    document.getElementById('btn-poll').addEventListener('click', async () => {
+      const btn = document.getElementById('btn-poll');
+      const pollMsg = document.getElementById('poll-msg');
+      btn.disabled = true;
+      pollMsg.textContent = '正在触发…';
+      try {
+        const res = await fetch('/api/poll/trigger', { method: 'POST' });
+        const data = await res.json();
+        pollMsg.textContent = data.message || (data.ok ? '已触发' : '触发失败');
+        if (!data.ok) btn.disabled = false;
+        refresh();
+      } catch (e) {
+        pollMsg.textContent = '触发失败: ' + e.message;
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

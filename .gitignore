@@ -1,0 +1,21 @@
+# Cursor / IDE 本地记录（不入库）
+.specstory/
+.cursorindexingignore
+
+# 本地 IDE 配置（可选）
+.vscode/
+
+# ai-bugfix 运行时数据（见 ai-bugfix/.gitignore）
+ai-bugfix/config.local.env
+ai-bugfix/state/
+ai-bugfix/cases/*
+!ai-bugfix/cases/_template/
+!ai-bugfix/cases/_template/**
+
+# 凭证（若在仓库内误放）
+**/.credentials/
+**/jira.json
+
+# Python
+**/__pycache__/
+*.pyc

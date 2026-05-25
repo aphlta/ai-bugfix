@@ -1,0 +1,13 @@
+# 本地配置（可能含 API key 等）
+config.local.env
+
+# Jira 凭证（若放在仓库内）
+.credentials/
+
+# 守护进程状态与日志
+state/
+
+# 真实工单案例（含日志，通常不入库；模板 _template 保留）
+cases/*
+!cases/_template/
+!cases/_template/**

@@ -1,0 +1,2 @@
+# 占位文件 — 请替换为从 Jira 下载的真实 logcat
+# 命名规范：after.logcat.txt（崩溃/ANR 发生后采集的 logcat）
