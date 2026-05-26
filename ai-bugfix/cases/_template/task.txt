@@ -63,6 +63,24 @@
 - ai-bugfix/cases/ABC-123/signatures/current.json
 - ai-bugfix/cases/ABC-123/report.md
 - ai-bugfix/cases/ABC-123/patch.diff
+- ai-bugfix/cases/ABC-123/test-adb.sh（必填：ADB 场景复现脚本）
+
+## 阶段 6：生成 test-adb.sh（ADB 自动化测试）
+
+1. 阅读 `<工单目录>/test-steps.txt`（Jira pull 自动从【测试步骤】提取）
+   若无 test-steps.txt，则从 issue.json 的 test_steps / description 读取
+2. 将人工描述的 UI 操作（如「进入设置->WiFi」）转换为可执行的 adb 命令：
+   - 能用 am start / am broadcast 直达时优先使用
+   - 需要点击时用 input tap（注明坐标）或 input keyevent（方向键/确认）
+   - 每步之间 sleep 2~5 秒
+   - 禁止交互式命令、禁止需要人工目视确认的步骤
+3. 写入 `<工单目录>/test-adb.sh`（可执行），参照 cases/_template/test-adb.sh
+4. 在 report.md【验证步骤】中说明测试脚本做了什么、预期 logcat 中不应再出现什么
+
+test-adb.sh 要求：
+- 使用 ${ADB} 变量（不要写死 adb 路径）
+- set -euo pipefail
+- 脚本总时长建议 ≤ 3 分钟
 
 report.md 必须包含（纯文本格式，禁止使用 Markdown 语法）：
 1. 摘要（1-3 句）

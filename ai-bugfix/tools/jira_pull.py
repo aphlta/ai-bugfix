@@ -575,6 +575,67 @@ def parse_description(description: Any) -> str:
     return str(description).strip()
 
 
+# Jira 描述中常见章节标题（【测试步骤】等）
+_JIRA_SECTION_RULES: List[tuple] = [
+    ("test_steps", [
+        r"【测试步骤】", r"【复现步骤】", r"【操作步骤】",
+        r"测试步骤\s*[:：]", r"复现步骤\s*[:：]",
+        r"##\s*测试步骤", r"##\s*复现步骤",
+    ]),
+    ("actual", [
+        r"【结果】", r"【实际结果】", r"【实际】",
+        r"实际结果\s*[:：]", r"##\s*实际结果",
+    ]),
+    ("expected", [
+        r"【预期】", r"【期望】", r"【期望结果】",
+        r"预期结果\s*[:：]", r"##\s*期望结果", r"##\s*预期",
+    ]),
+]
+
+
+def extract_jira_sections(text: str) -> Dict[str, str]:
+    """
+    从 Jira 描述文本中切分「测试步骤 / 结果 / 预期」等章节。
+    便于 adb 测试阶段读取 test-steps.txt。
+    """
+    if not text or not text.strip():
+        return {}
+
+    # 找所有章节起点
+    markers: List[tuple] = []  # (pos, key, marker_len)
+    for key, patterns in _JIRA_SECTION_RULES:
+        for pat in patterns:
+            for m in re.finditer(pat, text, re.IGNORECASE):
+                markers.append((m.start(), key, len(m.group(0))))
+
+    if not markers:
+        return {}
+
+    markers.sort(key=lambda x: x[0])
+    sections: Dict[str, str] = {}
+    for i, (pos, key, mlen) in enumerate(markers):
+        start = pos + mlen
+        end = markers[i + 1][0] if i + 1 < len(markers) else len(text)
+        body = text[start:end].strip()
+        if body and key not in sections:
+            sections[key] = body
+    return sections
+
+
+def write_test_steps_files(case_dir: Path, sections: Dict[str, str]) -> None:
+    """写入 test-steps.txt，供 test_runner / Agent 使用。"""
+    test_steps = sections.get("test_steps", "")
+    if not test_steps:
+        return
+    header = (
+        f"# 测试步骤 — {case_dir.name}\n"
+        f"# 从 Jira 描述自动提取，Agent 可据此生成 test-adb.sh\n\n"
+    )
+    (case_dir / "test-steps.txt").write_text(
+        header + test_steps + "\n", encoding="utf-8"
+    )
+
+
 def extract_reporter(issue: Dict[str, Any]) -> str:
     reporter = issue.get("fields", {}).get("reporter") or {}
     return reporter.get("emailAddress") or reporter.get("displayName") or ""
@@ -741,10 +802,15 @@ def build_issue_json(issue: Dict[str, Any], attachments_meta: List[Dict]) -> Dic
     else:
         env_text = str(env_raw) if env_raw else ""
 
-    return {
+    sections = extract_jira_sections(description)
+
+    payload = {
         "key": key,
         "summary": fields.get("summary", ""),
         "description": description,
+        "test_steps": sections.get("test_steps", ""),
+        "actual": sections.get("actual", ""),
+        "expected": sections.get("expected", ""),
         "status": (fields.get("status") or {}).get("name", ""),
         "priority": (fields.get("priority") or {}).get("name", ""),
         "components": extract_components(issue),
@@ -758,12 +824,14 @@ def build_issue_json(issue: Dict[str, Any], attachments_meta: List[Dict]) -> Dic
         },
         "jira_url": f"{issue.get('_jira_base', '')}/browse/{key}",
     }
+    return payload
 
 
 def build_steps_md(issue: Dict[str, Any]) -> str:
     fields = issue.get("fields", {})
     key = issue.get("key", "")
     description = parse_description(fields.get("description"))
+    sections = extract_jira_sections(description)
     comments = extract_comments_text(issue)
     env_raw = fields.get("environment") or ""
     if isinstance(env_raw, dict):
@@ -785,7 +853,12 @@ def build_steps_md(issue: Dict[str, Any]) -> str:
     if env_text.strip():
         lines.extend(["## 环境信息（Jira Environment 字段）", "", env_text.strip(), ""])
 
-    lines.extend(["## Jira 描述", ""])
+    if sections.get("test_steps"):
+        lines.extend(["## 测试步骤（Jira 提取）", "", sections["test_steps"], ""])
+    if sections.get("expected"):
+        lines.extend(["## 期望结果（Jira 提取）", "", sections["expected"], ""])
+
+    lines.extend(["## Jira 描述（原文）", ""])
     if description:
         lines.append(description)
     else:
@@ -967,6 +1040,11 @@ def cmd_pull(args: argparse.Namespace) -> int:
         encoding="utf-8",
     )
     (case_dir / "steps.md").write_text(build_steps_md(issue), encoding="utf-8")
+
+    sections = extract_jira_sections(issue_json.get("description", ""))
+    write_test_steps_files(case_dir, sections)
+    if sections.get("test_steps"):
+        print("→ 已提取 Jira 测试步骤 → test-steps.txt")
 
     manifest = build_manifest(issue_key, files_meta)
     (logs_dir / "00_manifest.json").write_text(

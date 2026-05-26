@@ -50,6 +50,12 @@ signatures/current.json    # 结构化签名（见 cases/_template/signatures/cu
 - **日志摘录**：每行前加 4 空格缩进，直接列出原文
 - **adb 命令**：在【验证步骤】中单独成行，以 `adb ` 开头
 
+### Jira 测试步骤 → test-adb.sh
+
+- Jira 描述中请使用 `【测试步骤】` 章节；pull 时会提取到 `test-steps.txt`
+- Agent 必须生成 `test-adb.sh`，供 `test_runner.py` 在编译安装后执行并抓 logcat
+- 纯 UI 描述（无 adb 命令）必须由 Agent 转换为可执行 adb 脚本
+
 ## 5. 禁止事项
 
 - **禁止大重构**：不得借机重命名、搬目录、改架构

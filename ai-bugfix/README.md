@@ -232,12 +232,37 @@ ai-bugfix/state/
   watcher-state.json # 已处理 Issue 记录
 ```
 
-### ADB 测试说明
+### ADB 测试说明（Jira 测试步骤驱动）
 
-- 从 `signatures/current.json` 读取崩溃签名，监控 logcat 确认**不再出现**
-- 从 `report.md`「验证步骤」提取只读 `adb shell ...` 命令执行
-- 开机/重启类 bug 可设 `ADB_TEST_REBOOT=1`
-- 复杂复现（如恢复出厂 + 走开机向导）PoC 阶段仍需人工配合，或后续扩展 `test-plan.json`
+**Jira 描述格式（推荐）：**
+```
+【测试步骤】
+1、进入设置->WiFi->关闭再开启
+2、点击已保存热点
+
+【结果】
+无法连接
+
+【预期】
+自动连接成功
+```
+
+**流水线：**
+1. `jira-pull` 自动提取【测试步骤】→ `test-steps.txt` + `issue.json`
+2. Agent 分析时生成 `test-adb.sh`（把 UI 操作转成 adb 命令）
+3. 编译安装后 `test_runner.py` 执行：
+   - 后台抓取 logcat → `logs/test_logcat.txt`
+   - 运行 `test-adb.sh` 或内嵌 adb 命令
+   - 步骤后再监控 N 秒（`ADB_TEST_DURATION`）
+   - 检查 `signatures/current.json` 中的崩溃签名是否复现
+
+**手动测试：**
+```bash
+python3 ai-bugfix/tools/test_runner.py STSAE-11021 --dry-run   # 预览计划
+python3 ai-bugfix/tools/test_runner.py STSAE-11021             # 执行
+```
+
+**加载优先级：** `test-adb.sh` > `test-plan.json` > `test-steps.txt` 内 adb 命令 > report【验证步骤】
 
 ## 命令参考
 
